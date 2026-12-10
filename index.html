@@ -188,7 +188,7 @@ function renderDetail(){
   d.innerHTML=`
   <div class="bar">
     <button class="mob" onclick="$('detail').classList.remove('show')">← Voltar</button>
-    ${r.pdf?`<button class="pri" onclick="openPdf('${r.id}')">📄 Abrir PDF</button><button onclick="rmPdf('${r.id}')">Remover PDF</button>`:`<label style="margin:0" class="bar"><span style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer">📎 Anexar PDF</span><input type="file" accept=".pdf" hidden onchange="attach('${r.id}',this.files[0])"></label>`}
+    ${r.pdf?`<button class="pri" onclick="openPdf('${r.id}')">📄 Ler e anotar</button><button onclick="rmPdf('${r.id}')">Remover PDF</button>`:`<label style="margin:0" class="bar"><span style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer">📎 Anexar PDF</span><input type="file" accept=".pdf" hidden onchange="attach('${r.id}',this.files[0])"></label>`}
     ${r.doi?`<button onclick="window.open('https://doi.org/${esc(r.doi)}')">DOI ↗</button>`:r.url?`<button onclick="window.open('${esc(r.url)}')">Link ↗</button>`:''}
     <button class="danger" onclick="delRef('${r.id}')">Excluir</button>
   </div>
@@ -220,13 +220,12 @@ async function delCol(id){if(!confirm('Excluir coleção? As referências são m
 /* ---------- PDFs ---------- */
 async function attach(id,file){if(!file)return;const r=byId(id);r.pdfStamp=Date.now();await dbPut('files',{id,name:file.name,blob:file,stamp:r.pdfStamp});r.pdf=true;await saveRef(r);render()}
 async function openPdf(id){
-  const w=window.open('','_blank'); // abre já no clique para não ser bloqueado
   const r=byId(id);let f=await dbGet('files',id);
   if(!f||(f.stamp||0)!==(r.pdfStamp||0)){
     try{const be=await backend(true);const blob=await be.getPdf(pdfName(r));
       f={id,name:r.title+'.pdf',blob:new Blob([blob],{type:'application/pdf'}),stamp:r.pdfStamp||0};await dbPut('files',f)}
-    catch{if(!f){w?.close();return toast('PDF ainda não disponível; sincronize nos dois aparelhos')}}}
-  const url=URL.createObjectURL(f.blob);if(w)w.location=url;else location.href=url}
+    catch{if(!f)return toast('PDF ainda não disponível; sincronize nos dois aparelhos')}}
+  location.href='leitor.html?id='+encodeURIComponent(id)}
 async function rmPdf(id){const r=byId(id);await dbDel('files',id);r.pdf=false;r.pdfStamp=Date.now();await saveRef(r);render()}
 async function addPdfs(files){
   let last;for(const f of files){if(!/\.pdf$/i.test(f.name))continue;
@@ -315,6 +314,8 @@ $('search').oninput=e=>{q=e.target.value;renderList()};
   syncNow(false);
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 })();
+// voltando do leitor, recarrega para não sobrescrever as marcações
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync()});
 </script>
 </body>

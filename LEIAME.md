@@ -33,6 +33,8 @@ Para instalar: no PC, ícone de instalar na barra de endereço do Edge/Chrome; n
 menu → **Instalar app**; no iPhone, Safari → Compartilhar → **Adicionar à Tela de Início**.
 
 ## O que saber
+- **Ler e anotar** abre o PDF no leitor Margem. Marcações e notas ficam salvas com a referência e
+  sincronizam junto. Para gerar um PDF com as marcações gravadas, use **Exportar** no leitor.
 - Se o mesmo artigo for editado em dois aparelhos, vale a alteração mais recente.
 - A Microsoft expira o login de apps desse tipo em cerca de 24 h; se aparecer
   "Não sincronizado", clique em **⟳ Sincronizar** ou entre de novo pelo ☁.
