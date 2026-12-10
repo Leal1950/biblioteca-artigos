@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biblioteca de Artigos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#c8102e">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--line:#e3e6ea;--text:#1f2933;--mute:#6b7785;--acc:#c8102e;--accbg:#fdeaee;--sel:#eef3fb}
+@media(prefers-color-scheme:dark){:root{--bg:#16181c;--panel:#1e2126;--line:#30343b;--text:#e6e8eb;--mute:#8e98a5;--acc:#ff5a73;--accbg:#3a1f26;--sel:#24303f}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 12px 0 0;color:var(--acc)}
+input,textarea,select,button{font:inherit;color:inherit}
+input,textarea,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+textarea{resize:vertical}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{color:var(--acc)}
+#search{max-width:340px}
+main{flex:1;display:grid;grid-template-columns:220px 1fr 380px;min-height:0}
+aside,section,.detail{overflow:auto;background:var(--panel)}
+aside{border-right:1px solid var(--line);padding:8px}
+.detail{border-left:1px solid var(--line);padding:12px}
+section{background:var(--bg)}
+.nav{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer}
+.nav:hover{background:var(--sel)}.nav.on{background:var(--accbg);color:var(--acc);font-weight:600}
+.nav small{color:var(--mute)}
+h4{margin:14px 8px 4px;font-size:11px;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between}
+h4 a{cursor:pointer;color:var(--acc);text-transform:none;font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--panel)}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:12px;color:var(--mute);padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+td{padding:7px 8px;border-bottom:1px solid var(--line);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--sel)}tr.row.on td{background:var(--accbg)}
+tr.unread td:nth-child(3){font-weight:700}
+.star{cursor:pointer;color:var(--mute)}.star.on{color:#e0a800}
+.tag{display:inline-block;background:var(--accbg);color:var(--acc);border-radius:10px;padding:1px 8px;margin:0 4px 4px 0;font-size:12px;cursor:pointer}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{padding:60px 20px;text-align:center;color:var(--mute)}
+.drop{outline:3px dashed var(--acc);outline-offset:-6px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);width:min(560px,92vw);padding:18px}
+dialog::backdrop{background:#0006}
+pre{white-space:pre-wrap;background:var(--bg);padding:8px;border-radius:6px;border:1px solid var(--line);font-size:12px;margin:4px 0}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;display:none}
+.mob{display:none}
+#syncStatus{color:var(--mute);font-size:12px;white-space:nowrap}
+@media(max-width:900px){
+ header{flex-wrap:wrap}header h1{display:none}#search{order:9;max-width:none}
+ .mob{display:inline-block}
+ main{grid-template-columns:1fr;position:relative}
+ aside,.detail{display:none;position:absolute;inset:0;z-index:2}
+ aside.show,.detail.show{display:block}
+ input,textarea,select{font-size:16px}
+ th:nth-child(4),td:nth-child(4),th:nth-child(6),td:nth-child(6){display:none}
+ td{white-space:normal}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="mob" onclick="$('side').classList.toggle('show')" aria-label="Menu">☰</button>
+  <h1>📚 Biblioteca</h1>
+  <input id="search" placeholder="Buscar título, autor, tag, nota…">
+  <button class="pri" onclick="dlg('dAdd')">+ Adicionar</button>
+  <button onclick="dlg('dExp')">Exportar</button>
+  <span style="flex:1"></span>
+  <span id="count" style="color:var(--mute)"></span>
+  <span id="syncStatus"></span>
+  <button onclick="syncNow(true)">⟳ Sincronizar</button>
+  <button onclick="dlg('dSync')" aria-label="Configurar sincronização">☁</button>
+</header>
+<main id="main">
+  <aside id="side"></aside>
+  <section id="list"></section>
+  <div class="detail" id="detail"></div>
+</main>
+
+<dialog id="dAdd">
+  <h3 style="margin-top:0">Adicionar referência</h3>
+  <label>DOI ou link doi.org (busca metadados no Crossref)</label>
+  <div style="display:flex;gap:6px"><input id="doi" placeholder="10.1038/nature14539"><button class="pri" onclick="addDOI()">Buscar</button></div>
+  <label>BibTeX (cole o texto ou escolha .bib)</label>
+  <textarea id="bib" rows="5" placeholder="@article{...}"></textarea>
+  <div class="bar" style="margin-top:6px"><button onclick="addBib()">Importar BibTeX</button><input type="file" id="bibFile" accept=".bib,.txt" style="width:auto"></div>
+  <label>PDFs (também pode arrastar PDFs para a janela)</label>
+  <input type="file" id="pdfs" accept=".pdf" multiple>
+  <div class="bar" style="margin-top:12px"><button onclick="addManual()">Criar manualmente</button><span style="flex:1"></span><button onclick="$('dAdd').close()">Fechar</button></div>
+</dialog>
+
+<dialog id="dExp">
+  <h3 style="margin-top:0">Exportar / Backup</h3>
+  <p style="color:var(--mute)" id="expInfo"></p>
+  <div class="bar"><button onclick="expBib()">BibTeX (.bib)</button><button onclick="expJSON()">Backup JSON (sem PDFs)</button>
+  <label style="margin:0">Restaurar JSON <input type="file" id="jsonIn" accept=".json" style="width:auto"></label></div>
+  <div class="bar"><button onclick="$('dExp').close()">Fechar</button></div>
+</dialog>
+<dialog id="dSync">
+  <h3 style="margin-top:0">Sincronizar com o OneDrive</h3>
+  <label>Neste computador: escolha uma pasta dentro do OneDrive</label>
+  <button class="pri" onclick="chooseFolder()">📁 Escolher pasta</button>
+  <label style="margin-top:16px">No celular (ou em qualquer aparelho): ID do aplicativo Microsoft</label>
+  <div style="display:flex;gap:6px"><input id="clientId" placeholder="00000000-0000-0000-0000-000000000000"><button onclick="connectMicrosoft()">Entrar com Microsoft</button></div>
+  <div class="bar" style="margin-top:14px"><button class="danger" onclick="disconnect()">Desligar</button><span style="flex:1"></span><button onclick="$('dSync').close()">Fechar</button></div>
+</dialog>
+<div id="toast"></div>
+
+<script src="sync.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dlg=id=>$(id).showModal();
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2800)}
+
+/* ---------- IndexedDB ---------- */
+let DB;
+const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('refmgr',2);
+  r.onupgradeneeded=()=>{const d=r.result;['refs','cols','files','meta'].forEach(s=>d.objectStoreNames.contains(s)||d.createObjectStore(s,{keyPath:'id'}))};
+  r.onsuccess=()=>{DB=r.result;res()};r.onerror=()=>rej(r.error)});
+const tx=(s,m,f)=>new Promise((res,rej)=>{const t=DB.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)});
+const dbAll=s=>tx(s,'readonly',o=>o.getAll());
+const dbPut=(s,v)=>tx(s,'readwrite',o=>o.put(v));
+const dbDel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
+const dbGet=(s,k)=>tx(s,'readonly',o=>o.get(k));
+
+/* ---------- Estado ---------- */
+let refs=[],cols=[],deleted={},sel=null,view={kind:'all'},sort={k:'added',d:-1},q='';
+const byId=id=>refs.find(r=>r.id===id);
+const saveRef=r=>{r.updated=Date.now();scheduleSync();return dbPut('refs',r)};
+async function bury(id){deleted[id]=Date.now();await dbPut('meta',{id:'deleted',map:deleted});scheduleSync()}
+
+function newRef(o={}){return Object.assign({id:uid(),type:'article',title:'',authors:[],year:'',journal:'',volume:'',issue:'',pages:'',doi:'',url:'',abstract:'',tags:[],collections:[],fav:false,read:false,notes:'',added:Date.now(),updated:Date.now(),pdf:false},o)}
+async function addRef(o){
+  if(o.doi){const d=refs.find(r=>r.doi&&r.doi.toLowerCase()===o.doi.toLowerCase());if(d){toast('Já existe: '+d.title.slice(0,50));return d}}
+  const r=newRef(o);if(view.kind==='col')r.collections=[view.id];
+  refs.push(r);await saveRef(r);return r}
+
+/* ---------- Filtros e lista ---------- */
+function visible(){
+  let l=refs.filter(r=>{
+    if(view.kind==='fav'&&!r.fav)return false;
+    if(view.kind==='unread'&&r.read)return false;
+    if(view.kind==='col'&&!r.collections.includes(view.id))return false;
+    if(view.kind==='tag'&&!r.tags.includes(view.id))return false;
+    if(q){const h=[r.title,r.authors.join(' '),r.journal,r.year,r.tags.join(' '),r.notes,r.abstract,r.doi].join(' ').toLowerCase();
+      return q.toLowerCase().split(/\s+/).every(w=>h.includes(w))}
+    return true});
+  const v=r=>sort.k==='authors'?(r.authors[0]||''):(r[sort.k]??'');
+  l.sort((a,b)=>{const x=v(a),y=v(b);return (x>y?1:x<y?-1:0)*sort.d});
+  return l}
+
+function renderSide(){
+  const n=f=>refs.filter(f).length;
+  const item=(k,id,label,cnt,extra='')=>`<div class="nav ${view.kind===k&&view.id===id?'on':''}" onclick="go('${k}','${id||''}')"><span>${label}</span><small>${cnt}${extra}</small></div>`;
+  const tags=[...new Set(refs.flatMap(r=>r.tags))].sort();
+  $('side').innerHTML=
+    item('all','','📚 Todas',refs.length)+item('fav','','★ Favoritas',n(r=>r.fav))+item('unread','','● Não lidas',n(r=>!r.read))+
+    `<h4>Coleções <a onclick="newCol()" title="Nova coleção">＋</a></h4>`+
+    cols.map(c=>`<div class="nav ${view.kind==='col'&&view.id===c.id?'on':''}" onclick="go('col','${c.id}')"><span>📁 ${esc(c.name)}</span><small>${n(r=>r.collections.includes(c.id))} <a onclick="event.stopPropagation();delCol('${c.id}')" title="Excluir coleção" style="cursor:pointer">✕</a></small></div>`).join('')+
+    `<h4>Tags</h4>`+tags.map(t=>item('tag',esc(t),'# '+esc(t),n(r=>r.tags.includes(t)))).join('')}
+
+function renderList(){
+  const l=visible();$('count').textContent=l.length+' de '+refs.length;
+  if(!l.length){$('list').innerHTML=`<div class="empty"><h2>${refs.length?'Nada encontrado':'Biblioteca vazia'}</h2><p>${refs.length?'Ajuste a busca ou o filtro.':'Clique em “+ Adicionar” (DOI, BibTeX, PDF) ou arraste PDFs para cá.'}</p></div>`;return}
+  const th=(k,t)=>`<th onclick="sortBy('${k}')">${t}${sort.k===k?(sort.d>0?' ▲':' ▼'):''}</th>`;
+  $('list').innerHTML=`<table><tr><th style="width:28px"></th>${th('fav','')}${th('title','Título')}${th('authors','Autores')}${th('year','Ano')}${th('journal','Publicação')}<th>PDF</th></tr>`+
+   l.map(r=>`<tr class="row ${sel===r.id?'on':''} ${r.read?'':'unread'}" onclick="pick('${r.id}')"><td onclick="event.stopPropagation();tog('${r.id}','read')" title="${r.read?'Lida':'Marcar como lida'}" style="color:${r.read?'var(--mute)':'var(--acc)'}">●</td><td class="star ${r.fav?'on':''}" onclick="event.stopPropagation();tog('${r.id}','fav')">${r.fav?'★':'☆'}</td><td>${esc(r.title)||'<i>(sem título)</i>'}</td><td>${esc(shortAuth(r))}</td><td>${esc(r.year)}</td><td>${esc(r.journal)}</td><td>${r.pdf?'📄':''}</td></tr>`).join('')+'</table>'}
+
+const shortAuth=r=>{const a=r.authors.map(x=>x.split(',')[0]);return a.length>2?a[0]+' et al.':a.join(' & ')};
+function go(k,id){view={kind:k,id};$('side').classList.remove('show');render()}
+function sortBy(k){sort=sort.k===k?{k,d:-sort.d}:{k,d:1};renderList()}
+async function tog(id,f){const r=byId(id);r[f]=!r[f];await saveRef(r);render()}
+function pick(id){sel=id;renderList();renderDetail();$('detail').classList.add('show')}
+function render(){renderSide();renderList();renderDetail()}
+
+/* ---------- Painel de detalhes ---------- */
+function renderDetail(){
+  const r=byId(sel),d=$('detail');
+  if(!r){d.innerHTML='<div class="empty">Selecione uma referência</div>';return}
+  const inp=(f,l,ph='')=>`<label>${l}</label><input value="${esc(r[f])}" placeholder="${ph}" oninput="upd('${r.id}','${f}',this.value)">`;
+  d.innerHTML=`
+  <div class="bar">
+    <button class="mob" onclick="$('detail').classList.remove('show')">← Voltar</button>
+    ${r.pdf?`<button class="pri" onclick="openPdf('${r.id}')">📄 Abrir PDF</button><button onclick="rmPdf('${r.id}')">Remover PDF</button>`:`<label style="margin:0" class="bar"><span style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer">📎 Anexar PDF</span><input type="file" accept=".pdf" hidden onchange="attach('${r.id}',this.files[0])"></label>`}
+    ${r.doi?`<button onclick="window.open('https://doi.org/${esc(r.doi)}')">DOI ↗</button>`:r.url?`<button onclick="window.open('${esc(r.url)}')">Link ↗</button>`:''}
+    <button class="danger" onclick="delRef('${r.id}')">Excluir</button>
+  </div>
+  <label>Título</label><textarea rows="2" oninput="upd('${r.id}','title',this.value)">${esc(r.title)}</textarea>
+  <label>Autores (um por linha: Sobrenome, Nome)</label><textarea rows="3" oninput="updAuth('${r.id}',this.value)">${esc(r.authors.join('\n'))}</textarea>
+  <div class="g2">${inp('year','Ano')}${inp('journal','Revista / Evento')}</div>
+  <div class="g2">${inp('volume','Volume')}${inp('issue','Número')}</div>
+  <div class="g2">${inp('pages','Páginas','12-34')}${inp('doi','DOI')}</div>
+  ${inp('url','URL')}
+  <label>Resumo</label><textarea rows="4" oninput="upd('${r.id}','abstract',this.value)">${esc(r.abstract)}</textarea>
+  <label>Tags (separe por vírgula)</label><input value="${esc(r.tags.join(', '))}" onchange="updTags('${r.id}',this.value)">
+  <label>Coleções</label>
+  <div>${cols.length?cols.map(c=>`<label style="display:inline-flex;gap:4px;margin:0 10px 0 0;color:var(--text)"><input type="checkbox" style="width:auto" ${r.collections.includes(c.id)?'checked':''} onchange="togCol('${r.id}','${c.id}',this.checked)">${esc(c.name)}</label>`).join(''):'<small style="color:var(--mute)">Crie uma coleção na barra lateral.</small>'}</div>
+  <label>Anotações</label><textarea rows="6" oninput="upd('${r.id}','notes',this.value)">${esc(r.notes)}</textarea>
+  <label>Citação</label>
+  <div class="bar"><select id="sty" style="width:auto" onchange="showCite()"><option>ABNT</option><option>APA</option><option>BibTeX</option></select><button onclick="copyCite()">Copiar</button></div>
+  <pre id="cite"></pre>`;
+  showCite()}
+
+let saveT;
+function upd(id,f,v){const r=byId(id);r[f]=v;r.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(async()=>{await saveRef(r);renderList();showCite&&document.getElementById('cite')&&showCite()},350)}
+function updAuth(id,v){upd(id,'authors',v.split('\n').map(s=>s.trim()).filter(Boolean))}
+async function updTags(id,v){const r=byId(id);r.tags=[...new Set(v.split(',').map(s=>s.trim()).filter(Boolean))];await saveRef(r);renderSide();renderList()}
+async function togCol(id,c,on){const r=byId(id);r.collections=on?[...new Set([...r.collections,c])]:r.collections.filter(x=>x!==c);await saveRef(r);renderSide();renderList()}
+async function delRef(id){if(!confirm('Excluir esta referência (e o PDF anexado)?'))return;refs=refs.filter(r=>r.id!==id);await dbDel('refs',id);await dbDel('files',id);await bury(id);sel=null;$('detail').classList.remove('show');render()}
+async function newCol(){const n=prompt('Nome da coleção:');if(!n)return;const c={id:uid(),name:n.trim(),updated:Date.now()};cols.push(c);await dbPut('cols',c);scheduleSync();renderSide()}
+async function delCol(id){if(!confirm('Excluir coleção? As referências são mantidas.'))return;cols=cols.filter(c=>c.id!==id);await dbDel('cols',id);await bury(id);for(const r of refs)if(r.collections.includes(id)){r.collections=r.collections.filter(x=>x!==id);await saveRef(r)}if(view.id===id)view={kind:'all'};render()}
+
+/* ---------- PDFs ---------- */
+async function attach(id,file){if(!file)return;const r=byId(id);r.pdfStamp=Date.now();await dbPut('files',{id,name:file.name,blob:file,stamp:r.pdfStamp});r.pdf=true;await saveRef(r);render()}
+async function openPdf(id){
+  const w=window.open('','_blank'); // abre já no clique para não ser bloqueado
+  const r=byId(id);let f=await dbGet('files',id);
+  if(!f||(f.stamp||0)!==(r.pdfStamp||0)){
+    try{const be=await backend(true);const blob=await be.getPdf(pdfName(r));
+      f={id,name:r.title+'.pdf',blob:new Blob([blob],{type:'application/pdf'}),stamp:r.pdfStamp||0};await dbPut('files',f)}
+    catch{if(!f){w?.close();return toast('PDF ainda não disponível; sincronize nos dois aparelhos')}}}
+  const url=URL.createObjectURL(f.blob);if(w)w.location=url;else location.href=url}
+async function rmPdf(id){const r=byId(id);await dbDel('files',id);r.pdf=false;r.pdfStamp=Date.now();await saveRef(r);render()}
+async function addPdfs(files){
+  let last;for(const f of files){if(!/\.pdf$/i.test(f.name))continue;
+    const r=await addRef({title:f.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ')});await attach(r.id,f);last=r}
+  if(last){sel=last.id;render();toast('PDF(s) adicionados — complete os metadados ou use um DOI')}}
+$('pdfs').onchange=async e=>{await addPdfs([...e.target.files]);$('dAdd').close()};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');addPdfs([...e.dataTransfer.files])});
+
+/* ---------- Adicionar ---------- */
+async function addManual(){const r=await addRef({title:'Nova referência'});$('dAdd').close();sel=r.id;render()}
+async function addDOI(){
+  const m=$('doi').value.match(/10\.\d{4,9}\/[^\s]+/);if(!m)return toast('DOI inválido');
+  const doi=m[0].replace(/[.,;]$/,'');
+  try{const res=await fetch('https://api.crossref.org/works/'+encodeURIComponent(doi));if(!res.ok)throw 0;
+    const w=(await res.json()).message;
+    const dt=(w.issued||w['published-print']||w['published-online']||{})['date-parts'];
+    const r=await addRef({doi,title:(w.title||[''])[0],
+      authors:(w.author||[]).map(a=>a.family?`${a.family}, ${a.given||''}`.trim():a.name||''),
+      year:dt&&dt[0]?String(dt[0][0]):'',journal:(w['container-title']||[''])[0],volume:w.volume||'',issue:w.issue||'',pages:w.page||'',
+      url:w.URL||'',abstract:(w.abstract||'').replace(/<[^>]+>/g,'').trim(),type:w.type==='journal-article'?'article':'misc'});
+    $('dAdd').close();$('doi').value='';sel=r.id;render();toast('Referência adicionada')
+  }catch{toast('Não foi possível buscar este DOI (offline ou inexistente)')}}
+
+function parseBib(src){
+  const out=[],re=/@(\w+)\s*\{\s*([^,\s]*)\s*,/g;let m;
+  while((m=re.exec(src))){
+    const e={type:m[1].toLowerCase(),key:m[2],f:{}};let i=re.lastIndex;
+    while(i<src.length){
+      while(/[\s,]/.test(src[i]))i++;if(src[i]==='}'||i>=src.length)break;
+      const n=/^[\w-]+/.exec(src.slice(i));if(!n)break;i+=n[0].length;
+      while(/\s/.test(src[i]))i++;if(src[i]!=='=')break;i++;while(/\s/.test(src[i]))i++;
+      let v='';
+      if(src[i]==='{'){let d=0,s=i;do{if(src[i]==='{')d++;else if(src[i]==='}')d--;i++}while(d>0&&i<src.length);v=src.slice(s+1,i-1)}
+      else if(src[i]==='"'){let s=++i;while(i<src.length&&!(src[i]==='"'&&src[i-1]!=='\\'))i++;v=src.slice(s,i);i++}
+      else{let s=i;while(i<src.length&&!/[,}]/.test(src[i]))i++;v=src.slice(s,i).trim()}
+      e.f[n[0].toLowerCase()]=v.replace(/[{}]/g,'').replace(/\s+/g,' ').trim()}
+    re.lastIndex=i;out.push(e)}
+  return out}
+async function addBib(){
+  const es=parseBib($('bib').value);if(!es.length)return toast('Nenhuma entrada BibTeX encontrada');
+  let n=0;for(const e of es){const f=e.f;
+    await addRef({type:e.type,title:f.title||'',authors:(f.author||'').split(/\s+and\s+/i).map(a=>a.includes(',')?a.trim():a.trim().split(/\s+/).length>1?a.trim().replace(/^(.*)\s+(\S+)$/,'$2, $1'):a.trim()).filter(Boolean),
+      year:f.year||'',journal:f.journal||f.booktitle||'',volume:f.volume||'',issue:f.number||'',pages:(f.pages||'').replace(/--/g,'-'),doi:f.doi||'',url:f.url||'',abstract:f.abstract||'',tags:(f.keywords||'').split(/[,;]/).map(s=>s.trim()).filter(Boolean)});n++}
+  $('bib').value='';$('dAdd').close();render();toast(n+' entrada(s) processadas')}
+$('bibFile').onchange=async e=>{const f=e.target.files[0];if(f)$('bib').value=await f.text()};
+
+/* ---------- Citações / exportação ---------- */
+const initials=g=>(g||'').split(/[\s.]+/).filter(Boolean).map(x=>x[0].toUpperCase()+'.').join(' ');
+function cite(r,s){
+  const A=r.authors.map(a=>{const[f,g]=a.split(',').map(x=>x.trim());return{f:f||'',g:g||''}});
+  const pg=r.pages;
+  if(s==='BibTeX')return bibEntry(r);
+  if(s==='APA'){
+    const au=A.map(a=>a.f+(a.g?', '+initials(a.g):''));
+    const as=au.length>1?au.slice(0,-1).join(', ')+', & '+au.at(-1):au[0]||'';
+    return `${as}${as?' ':''}(${r.year||'s.d.'}). ${r.title}.${r.journal?' '+r.journal:''}${r.volume?', '+r.volume:''}${r.issue?'('+r.issue+')':''}${pg?', '+pg:''}.${r.doi?' https://doi.org/'+r.doi:r.url?' '+r.url:''}`}
+  const au=A.map(a=>a.f.toUpperCase()+(a.g?', '+a.g:''));
+  const as=au.length>3?au[0]+' et al.':au.join('; ');
+  return `${as}${as?'. ':''}${r.title}.${r.journal?' '+r.journal+',':''}${r.volume?' v. '+r.volume+',':''}${r.issue?' n. '+r.issue+',':''}${pg?' p. '+pg+',':''} ${r.year||'s.d.'}.${r.doi?' DOI: '+r.doi+'.':''}`}
+function bibEntry(r){
+  const first=(r.authors[0]||'anon').split(',')[0].replace(/\W/g,'').toLowerCase();
+  const t=['article','book','inproceedings','misc','phdthesis','mastersthesis','techreport'].includes(r.type)?r.type:'misc';
+  const f=[['title',r.title],['author',r.authors.join(' and ')],['year',r.year],[t==='inproceedings'?'booktitle':'journal',r.journal],['volume',r.volume],['number',r.issue],['pages',r.pages.replace(/-/g,'--')],['doi',r.doi],['url',r.url],['abstract',r.abstract]].filter(x=>x[1]);
+  return `@${t}{${first}${r.year||''},\n`+f.map(([k,v])=>`  ${k} = {${v}}`).join(',\n')+'\n}'}
+function showCite(){const r=byId(sel),el=$('cite');if(r&&el)el.textContent=cite(r,$('sty').value)}
+function copyCite(){navigator.clipboard.writeText($('cite').textContent).then(()=>toast('Copiado'))}
+function download(name,text,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click()}
+function expBib(){const l=visible();download('biblioteca.bib',l.map(bibEntry).join('\n\n'),'text/plain');toast(l.length+' referências exportadas')}
+function expJSON(){download('backup-biblioteca.json',JSON.stringify({refs,cols}),'application/json')}
+$('jsonIn').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());
+  for(const c of d.cols||[])if(!cols.find(x=>x.id===c.id)){if(deleted[c.id])c.updated=Date.now();cols.push(c);await dbPut('cols',c)}
+  for(const r of d.refs||[])if(!byId(r.id)){if(deleted[r.id]){r.updated=Date.now();r.pdf=false}refs.push(r);await dbPut('refs',r)}
+  $('dExp').close();render();scheduleSync();toast('Backup restaurado')}catch{toast('Arquivo inválido')}};
+$('dExp').addEventListener('toggle',()=>{});
+$('dExp').addEventListener('close',()=>{});
+const _show=HTMLDialogElement.prototype.showModal;
+$('dExp').showModal=function(){$('expInfo').textContent=`Exporta as ${visible().length} referências da visão atual em BibTeX; o backup JSON inclui toda a biblioteca (sem os PDFs).`;_show.call(this)};
+
+$('search').oninput=e=>{q=e.target.value;renderList()};
+(async()=>{
+  await open();refs=await dbAll('refs');cols=await dbAll('cols');deleted=(await dbGet('meta','deleted'))?.map||{};
+  $('clientId').value=localStorage.msClient||'';render();
+  try{await msFinishLogin()}catch(e){toast(e.message)}
+  syncNow(false);
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync()});
+</script>
+</body>
+</html>
